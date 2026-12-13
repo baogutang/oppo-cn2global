@@ -1,0 +1,17 @@
+﻿# 大文件与产物
+*.img
+*.bin
+*.zip
+*.tar
+*.apk
+*.7z
+
+# 日志与临时
+*.log
+logs/
+out/
+obj/
+
+# 本机路径
+.env
+local.*

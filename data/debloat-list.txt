@@ -1,0 +1,31 @@
+﻿# 去膨胀清单（scripts/50-debloat.sh 默认使用）
+# 一行一个包名；# 开头为注释
+# 全部可用 `cmd package install-existing <pkg>` 恢复
+
+# --- 广告/推荐重灾区 ---
+com.heytap.pictorial            # 锁屏画报
+com.heytap.browser              # 浏览器（广告极多）
+com.heytap.music                # 音乐
+com.coloros.video               # 视频
+
+# --- 商店/会员/游戏 ---
+com.heytap.market               # 应用市场
+com.oplus.member                # 会员中心
+com.oplus.games                 # 游戏中心
+com.coloros.karaoke             # K 歌
+
+# --- 安全/管家类（会让权限管理界面缺失，能接受再删）---
+com.coloros.phonemanager        # 手机管家
+com.oplus.safecenter            # 安全中心
+com.oplus.securityguard         # 安全防护
+
+# --- 负一屏 ---
+com.coloros.assistantscreen     # 负一屏（普通 adb 删不掉，需要 root）
+
+# --- 其它 ---
+com.google.android.videos       # Play 影视
+com.coloros.operationManual     # 使用说明
+com.oplus.engineercamera        # 工程相机
+com.oplus.bttestmode            # BT 测试
+com.oplus.nfcengineertest       # NFC 工程
+com.oplus.engineernetwork       # 工程网络
