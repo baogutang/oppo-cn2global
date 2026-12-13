@@ -1,4 +1,4 @@
-# lib/common.ps1 —— 公共函数：adb 探测、日志、重试
+﻿# lib/common.ps1 —— 公共函数：adb 探测、日志、重试
 # 用法: . "$PSScriptRoot\lib\common.ps1"
 
 $ErrorActionPreference = 'Continue'

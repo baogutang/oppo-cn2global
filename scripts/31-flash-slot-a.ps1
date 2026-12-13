@@ -1,4 +1,4 @@
-# 31-flash-slot-a.ps1 —— 把 payload 解出的镜像刷进【当前活动槽位】（关键：不要刷两个槽）
+﻿# 31-flash-slot-a.ps1 —— 把 payload 解出的镜像刷进【当前活动槽位】（关键：不要刷两个槽）
 # 用法: pwsh -File scripts/31-flash-slot-a.ps1 -ImgDir D:\fw\out\img [-DryRun]
 param(
     [Parameter(Mandatory=$true)][string]$ImgDir,

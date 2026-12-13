@@ -1,4 +1,4 @@
-# 00-preflight.ps1 —— 前置检查：设备身份 / 版本 / 解锁状态 / 屏幕锁 / 工具链
+﻿# 00-preflight.ps1 —— 前置检查：设备身份 / 版本 / 解锁状态 / 屏幕锁 / 工具链
 # 用法: pwsh -File scripts/00-preflight.ps1
 . "$PSScriptRoot\lib\common.ps1"
 
@@ -35,8 +35,16 @@ Write-Log "--- /data ---`n$free"
 # 工具链
 Write-Log "adb     : $script:Adb"
 Write-Log "fastboot: $script:Fastboot"
-$pd = Get-ChildItem "$env:LOCALAPPDATA\..\" -Filter payload_dumper.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($pd) { Write-Log "payload_dumper: $($pd.FullName)" } else { Write-Log "payload_dumper 未找到（需要时: pip install payload_dumper）" 'WARN' }
+# 定向查找，不要递归整个用户目录（那会扫几十万文件）
+$pdCandidates = @(
+    (Get-Command payload_dumper.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1),
+    "$env:USERPROFILE\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\Scripts\payload_dumper.exe",
+    "$env:LOCALAPPDATA\Programs\Python\Python312\Scripts\payload_dumper.exe",
+    "$env:LOCALAPPDATA\Programs\Python\Python311\Scripts\payload_dumper.exe"
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+
+if ($pdCandidates) { Write-Log "payload_dumper: $pdCandidates" }
+else { Write-Log "payload_dumper 未找到（需要时: python -m pip install payload_dumper，然后调用 Scripts\payload_dumper.exe）" 'WARN' }
 
 # 落盘
 $meta = Join-Path $script:RepoRoot 'meta'

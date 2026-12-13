@@ -1,4 +1,4 @@
-# 32-enter-fastbootd.ps1 —— 进入 fastbootd（userspace fastboot），并确认驱动/状态可用
+﻿# 32-enter-fastbootd.ps1 —— 进入 fastbootd（userspace fastboot），并确认驱动/状态可用
 # 用法: pwsh -File scripts/32-enter-fastbootd.ps1 [-TimeoutSec 120]
 #
 # 为什么用它: 很多 OPPO 固件的 bootloader-fastboot 窗口极短，

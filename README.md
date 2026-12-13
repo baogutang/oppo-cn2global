@@ -1,122 +1,105 @@
-# Find X9 Ultra 国行 → 国际版：可复用工具箱
+<div align="center">
 
-> 把一个真实过程（OPPO Find X9 Ultra / PMA110 国行 ColorOS 17 → CPH2841 国际版 ColorOS 16 → OTA 到国际版 17）里
-> 所有踩过的坑、验证过的命令、可复用的脚本，沉淀成一套可复制到其他机器上的方法论。
->
-> **这不是"一键刷机工具"。** 这是一份带第一性原理分析的工程手册 + 一组按需调用的脚本。
+# oppo-cn2global
+
+**把 OPPO / 一加 国行机变成国际版，并把数据完整搬过去。**
+
+一份来自真实操作现场的第一性原理手册 · 15 篇 SOP · 16 个脚本 · 可被 Agent 直接加载
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-3da639.svg?style=flat-square)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078d4.svg?style=flat-square)](#4-快速开始)
+[![Verified](https://img.shields.io/badge/verified-real%20hardware-success.svg?style=flat-square)](#6-实机验证记录)
+[![PRs](https://img.shields.io/badge/PRs-welcome-ff69b4.svg?style=flat-square)](#9-贡献)
+
+<sub>内置 30+ 条实测报错索引 · 每条都有根因与可复制解法</sub>
+
+</div>
 
 ---
 
-## 0. 先读这一段（重要）
+## 目录
 
-| 你能得到什么 | 你需要付出什么 |
+- [0. 这个仓库解决什么问题](#0-这个仓库解决什么问题)
+- [1. 第一性原理：七个事实](#1-第一性原理七个事实)
+- [2. 决策树](#2-决策树你要做哪一档)
+- [3. 仓库结构](#3-仓库结构)
+- [4. 快速开始](#4-快速开始)
+- [5. 脚本一览](#5-脚本一览)
+- [6. 实机验证记录](#6-实机验证记录)
+- [7. 明确做不到的事](#7-明确做不到的事)
+- [8. 安全与边界](#8-安全与边界)
+- [9. 贡献](#9-贡献)
+- [10. 致谢与许可](#10-致谢与许可)
+
+---
+
+## 0. 这个仓库解决什么问题
+
+国行 OPPO/一加 与国际版的关系，被大量玄学说法包围：
+
+> "国行刷不了国际版" · "刷了就没法 OTA" · "换 ROM 数据必丢" · "解锁就废了"
+
+这些说法大多**过时或只在特定版本成立**。本仓库把它们拆成可验证的事实，然后给出：
+
+| 你会得到 | 说明 |
 |---|---|
-| 国行机器跑国际版固件、去掉国内系统预装 | **解锁 bootloader**（会清空数据，且不可逆地降低某些保修判定） |
-| 跨区刷机后仍能 OTA 升级 | 一次完整的 `/data` 备份（几十 GB） |
-| 临时 root（用于数据迁移、去膨胀） | 接受**小概率内核 panic 重启** |
-| 应用数据（微信等）跨 ROM 迁移 | 逐个 app 处理 uid + SELinux 标签的耐心 |
+| 🧭 **一条可执行的路线** | 15 篇按顺序编号的 SOP，每篇都有「验证点」和「回滚方式」 |
+| 🛠 **一套能跑的脚本** | 备份 / root / 解包 / 刷机 / 恢复 / 去膨胀 / 装 CN 应用，占位参数化 |
+| 🕳 **一张坑位地图** | `docs/14` 收录 30+ 条**逐字报错**，Ctrl+F 直接定位根因 |
+| 🧠 **一份决策记录** | `docs/15` 记录"为什么不选另一条路"，防止重复踩 |
 
-**不适合做的场景**：机器还在保修期且你在意保修、没有第二台设备做备份中转、不能接受数据丢失风险。
+**它不是什么**：不是一键刷机工具，不是绕过验证的脚本合集，不承诺任何机型通用。
 
 ---
 
-## 1. 第一性原理：这件事为什么能做、边界在哪
+## 1. 第一性原理：七个事实
 
-整个操作不是"刷机玄学"，是七个可以分别验证的事实叠加。
+整个流程不是玄学，是七个可分别验证的事实叠加。**理解这七条，任何机型的同类操作都能自己推。**
 
-### 1.1 设备身份有四层，跨区只改第四层
+<table>
+<tr><th width="40">#</th><th>事实</th><th>它决定了什么</th></tr>
+<tr><td>1</td><td><b>设备身份有四层</b><br><code>SoC 代号 → 市场型号 → 固件区域 → ARB 计数</code></td><td>跨区只改第 2、3 层，第 1 层永不改变、第 4 层只增不减。<br>→ <code>pre-device</code> 是唯一硬门槛，其余都是签名与容量问题。</td></tr>
+<tr><td>2</td><td><b>启动链</b><br><code>XBL → ABL → (efisp GBL) → boot</code></td><td>解锁 = 让 ABL 接受非签名镜像。黄字警告来自 <code>verifiedbootstate=orange</code>，<b>没有本地开关</b>。</td></tr>
+<tr><td>3</td><td><b>ARB 熔丝只增不减</b></td><td>能升不能降。跨区正确姿势是"先升到高版本，两边同档，之后随便换"。</td></tr>
+<tr><td>4</td><td><b>super 容量固定</b><br>逻辑分区装在里面</td><td>双槽都刷必失败（<code>Not enough space to resize partition</code>）→ 只刷活动槽。</td></tr>
+<tr><td>5</td><td><b>FBE 密钥绑用户解锁</b></td><td>锁屏时 <code>/sdcard</code> 不可用；跨版本必须<b>由 stock recovery</b> 格式化 data（fastboot <code>-w</code> 只擦不建结构 → 开机循环）。</td></tr>
+<tr><td>6</td><td><b>SELinux MLS 类别 per-app</b><br><code>app_data_file:s0:c181,…</code></td><td>跨设备复制数据必须 <code>chcon</code> 到该 app 自己的标签。<br><b><code>restorecon -F</code> 会永久毁掉数据</b>（抹掉类别）。</td></tr>
+<tr><td>7</td><td><b>uid 绑安装 + targetSdk 门禁</b></td><td>必须先装 App 再恢复数据；低 targetSdk 只有 <code>--bypass-low-target-sdk-block</code> 一条路。</td></tr>
+</table>
 
-```
-① SoC/项目代号   OP627CL1        ← 不变，写死在硬件
-② 市场型号       CPH2841 (国际) / PMA110 (国行)   ← 由固件决定
-③ 固件区域       EEA / IN / CN / GLO             ← 由固件决定
-④ ARB 回滚计数   rollback index                   ← 熔丝，只能升
-```
+<details>
+<summary><b>展开：启动链与分区布局示意</b></summary>
 
-**结论**：所谓"国行刷国际版"，本质是把 ②③ 换掉，① 永远不变、④ 只增不减。
-所以 `pre-device=OP627CL1` 的固件才能刷进来 —— 这是所有校验里最硬的一道门，其余都是签名与容量问题。
-
-### 1.2 启动链与解锁的边界
-
-```
-XBL (SoC 一级引导)
-  └─ ABL (二级引导，fastboot 协议实现在这里)
-       └─ 可选 GBL (efisp 分区里的 EFI 应用，社区用来绕过官方解锁限制)
-            └─ boot.img (内核)
-```
-
-- **解锁 bootloader = 让 ABL 接受非官方签名的 boot 等分区**。解锁后 `ro.boot.verifiedbootstate=orange`，开机必然出现黄色警告，这行字**没有本地开关可以关**，只能通过回锁（要求所有分区都是官方签名）消除。
-- OPPO 官方 `fastboot flashing unlock` 在国行被禁用；社区做法是**用与固件版本匹配的 GBL payload 覆盖 `efisp`**，拿到 `OEM UNLOCK ALLOWED` 后再执行标准解锁流程。**payload 与固件版本必须严格匹配**，不匹配的表现是 `fastboot flashing unlock` 返回 `Unrecognized command`。
-- **解锁后永远不要回锁**，除非你确认所有分区（含 recovery、vbmeta、efisp）都已还原为官方镜像。回锁时校验失败 → 无法开机，只能重新解锁（再清一次数据）。
-
-### 1.3 ARB：为什么"能升不能降"
-
-熔丝里记录 rollback index。固件声明的 index 低于熔丝值 → bootloader 直接拒绝启动，**没有任何软件手段可解**。
-所以：
-- CN 16 → EU 17：✅（升）
-- EU 16 → CN 17：✅（升）
-- EU 17 → CN 16：❌ 变砖
-
-**跨区前第一件事：记录当前 `ro.build.version.oplusrom` 与 ARB 计数**（`fastboot getvar` 或系统属性），并想清楚后续要不要降级。
-
-### 1.4 A/B 槽位 + super 动态分区：为什么"两个槽都刷"会失败
-
-`super` 是一个固定容量的物理分区，里面装着 `system / product / vendor / my_stock …` 等逻辑分区，每个槽位一套。
-同时刷 `_a` 和 `_b` 会让 super 容量翻倍 → `Not enough space to resize partition`。
-
-**正确做法：只刷当前活动槽位（`fastboot getvar current-slot`），必要时先 `fastboot delete-logical-partition <name>_b` 腾空间。**
-
-### 1.5 FBE：为什么 `/sdcard` 有时候是空的、目录名是乱码
-
-文件级加密（FBE）的密钥在**用户解锁（输入 PIN/图案）之后**才可用。锁屏状态下：
-- `/sdcard` 挂载点存在但内容为空；
-- `/data/media/0` 下出现 `-UR7cAAAAAB_...` 这类乱码目录名。
-
-**结论**：任何 `/sdcard` 备份/恢复，必须先解锁屏幕并保持亮屏（`settings put global stay_on_while_plugged_in 7`）。
-跨大版本刷机必须格式化 `/data`，且**必须让新固件的 stock recovery 去格式化**（在 fastboot 里 `-w` 只擦不建文件系统，OPPO 的 FBE 需要 recovery 建目录结构，否则开机循环）。
-
-### 1.6 SELinux MLS 类别：为什么数据复制过去后 app 闪退
-
-每个 app 的数据目录标签形如：
-
-```
-u:object_r:app_data_file:s0:c181,c257,c512,c768     ← 注意 c181 这个类别
+```mermaid
+graph LR
+    A[XBL<br/>SoC 一级引导] --> B[ABL<br/>fastboot 协议]
+    B --> C{efisp<br/>GBL payload?}
+    C -- 社区 payload --> D[GBL 环境<br/>oem-unlock-toggle 可用]
+    C -- 无 --> E[boot.img<br/>内核]
+    D --> E
+    E --> F[super 分区<br/>system / product / vendor / my_*]
+    F --> G[data 分区<br/>FBE 加密]
+    B -.-> H[fastboot<br/>只认物理分区]
+    E -.-> I[fastbootd<br/>能刷逻辑分区]
 ```
 
-类别（category）是**每台设备安装时分配**的，进程带着自己的类别去访问文件，标签不匹配就是 `EACCES`。
-典型症状：微信启动即崩，日志
-
-```
-SQLiteException: Could not open the database in read/write mode
-```
-
-**结论**：跨设备复制 app 数据，必须
-1. 用 `chown -R <新uid>:<新uid>`；
-2. 用 **`chcon -R u:object_r:app_data_file:s0:<该app的类别>`** 显式指定类别。
-   **不要用 `restorecon -F`** —— 它会把 MLS 类别抹成 `s0`，抹掉之后文件就再也读不出来了（本项目的坑之一）。
-
-### 1.7 应用数据的其它两道门
-
-- **uid 绑定**：tar 里记的是旧系统 uid（如 10086），新系统会分配不同 uid（如 10437）。必须按包名查新 uid 再 chown。
-- **低 targetSdk 安装限制**：Android 14+ 默认拒绝安装 `targetSdk` 过旧的应用，报「已屏蔽不安全的应用（针对旧版 Android 开发）」。解法只有一个：`adb install --bypass-low-target-sdk-block`。
+</details>
 
 ---
 
 ## 2. 决策树：你要做哪一档？
 
-```
-只想清理预装/关广告？
-  └─ 跳到 docs/08-debloat-ads.md（不需要解锁，需要 adb；系统级应用需要 root）
-
-想要国际版固件（跨区）？
-  ├─ 能接受清数据 + 解锁？ → docs/03 → docs/05
-  └─ 不能 → 停在这里，跨区无法在不清理数据的前提下完成
-
-已经有国际版，想升到更高版本？
-  └─ docs/06-ota-upgrade.md（两条路：OTA 全量包 sideload / payload 手动刷 slot）
-
-换机要把旧机数据搬过来？
-  └─ docs/02（备份） + docs/07（恢复）
+```mermaid
+graph TD
+    S[开始] --> Q1{目标?}
+    Q1 -- 只清理预装/关广告 --> A1[docs/08<br/>需要 adb；系统应用需 root]
+    Q1 -- 换国际版固件 --> Q2{接受清数据+解锁?}
+    Q2 -- 否 --> STOP[到此为止<br/>跨区无法保留数据]
+    Q2 -- 是 --> A2[docs/03 解锁 → docs/05 刷机]
+    Q1 -- 大版本升级 --> A3[docs/06<br/>OTA 或 payload 手动刷]
+    Q1 -- 换机迁移数据 --> A4[docs/02 备份 → docs/07 恢复]
+    Q1 -- 跨区后缺应用 --> A5[docs/09 / docs/12]
+    Q1 -- 手表配不上 --> A6[docs/13]
 ```
 
 ---
@@ -124,48 +107,160 @@ SQLiteException: Could not open the database in read/write mode
 ## 3. 仓库结构
 
 ```
-docs/     10 篇 SOP，按执行顺序编号，每篇都有"验证点"和"回滚方式"
-scripts/  按编号的可执行脚本（PowerShell + POSIX sh），全部支持 --help 风格的占位参数
-data/     去膨胀清单、CN/国际版应用差异表、settings 键表
-skill/    DSH/Claude 类 agent 可直接加载的 SKILL.md
+.
+├── README.md                  ← 你在这里
+├── docs/
+│   ├── 01-preflight.md        设备身份 / 驱动 / ARB 记录 / 屏幕锁
+│   ├── 02-backup.md           四份备份 + 三个备份坑
+│   ├── 03-bootloader-unlock.md GBL payload 匹配与失败判据
+│   ├── 04-root.md             preload 与 CVE+KSU 两条路线
+│   ├── 05-cn-to-global.md     跨区：sideload 与 payload 手动刷
+│   ├── 06-ota-upgrade.md      OTA 与 update_engine_client 的真实情况
+│   ├── 07-data-restore.md     uid + SELinux MLS + 微信特例
+│   ├── 08-debloat-ads.md      三类应用判定 + settings 键表
+│   ├── 09-cn-only-apps.md     从固件 del-app 提取 + 破安装拦截
+│   ├── 10-troubleshooting.md  症状 → 根因 → 命令（分组表）
+│   ├── 11-firmware-sourcing.md 固件从哪来、怎么验、区域标记怎么读
+│   ├── 12-apk-sourcing.md     APK 渠道实测表（可用/被墙）
+│   ├── 13-wearables.md        手表配对与"联名版"为什么刷不了
+│   ├── 14-error-catalog.md    ⭐ 30+ 条逐字报错索引
+│   └── 15-adr.md              决策记录：为什么选 A 不选 B
+├── scripts/
+│   ├── lib/common.ps1         adb 探测 / 日志 / 重试
+│   ├── 00-preflight.ps1       前置检查，产出 meta/device.json
+│   ├── 10-backup-sdcard.ps1   设备端 tar → pull → sha256
+│   ├── 11-backup-data.ps1     /data/data + 元数据
+│   ├── 20-root-preload.sh     preload 型临时 root
+│   ├── 22-root-retry.ps1      CVE+KSU 自动重试（每轮先重启）
+│   ├── 30-extract-payload.ps1 解包 + pre-device 校验
+│   ├── 31-flash-slot-a.ps1    只刷活动槽，失败给出腾空间命令
+│   ├── 32-enter-fastbootd.ps1 稳定进入 fastbootd
+│   ├── 40-restore-sdcard.ps1  恢复 /sdcard（含解锁检查）
+│   ├── 41-restore-appdata.sh  单包恢复：uid + chcon 正确姿势
+│   ├── 50-debloat.sh          去膨胀（可 restore）
+│   ├── 51-ads-off.sh          广告/推荐开关
+│   ├── 60-extract-cn-apps.sh  挂 erofs → 提取 CN 应用
+│   ├── 61-install-blocked.sh  破解"已屏蔽不安全的应用"
+│   └── 99-normalize-encoding.ps1 统一编码/行尾（提交前跑）
+├── data/
+│   ├── debloat-list.txt       去膨胀清单
+│   ├── cn-apps-map.md         CN 应用目录 ↔ 包名映射
+│   └── settings-keys.md       关键 settings 键速查
+└── skill/SKILL.md             Agent 可加载的技能定义
 ```
 
-## 4. 使用方式
+---
+
+## 4. 快速开始
 
 ```powershell
-git clone <this repo>
-cd oppo-x9u-toolkit
-# 0) 前置检查（设备识别、工具链、驱动）
-pwsh -File scripts/00-preflight.ps1
-# 1) 备份（三份：sdcard / data/data / 分区镜像）
-pwsh -File scripts/10-backup-sdcard.ps1
-pwsh -File scripts/11-backup-data.ps1
-pwsh -File scripts/12-backup-partitions.ps1
-# 2) 解锁（读 docs/03 再执行！）
-pwsh -File scripts/22-root-retry.ps1   # 仅当需要 root 时才用
-# 3) 刷跨区固件
-pwsh -File scripts/30-extract-payload.ps1 -Zip <固件.zip>
-pwsh -File scripts/32-enter-fastbootd.ps1
-pwsh -File scripts/31-flash-slot-a.ps1
-# 4) 恢复
-pwsh -File scripts/40-restore-sdcard.ps1
-sudo sh scripts/41-restore-appdata.sh --package com.tencent.mm
+git clone https://github.com/<you>/oppo-cn2global.git
+cd oppo-cn2global
+
+# 0) 前置检查（会写出 meta/device.json）
+powershell -File scripts/00-preflight.ps1
+
+# 1) 备份 —— 三份，缺一不可
+powershell -File scripts/10-backup-sdcard.ps1 -OutDir D:\backup
+powershell -File scripts/11-backup-data.ps1   -OutDir D:\backup
+
+# 2) 跨区刷机（先读 docs/03、docs/05！）
+powershell -File scripts/30-extract-payload.ps1 -Zip D:\fw\global.zip
+powershell -File scripts/32-enter-fastbootd.ps1
+powershell -File scripts/31-flash-slot-a.ps1 -ImgDir D:\fw\extracted\img
+
+# 3) 恢复
+powershell -File scripts/40-restore-sdcard.ps1 -Backup D:\backup\sdcard_xxx.tar
+adb push D:\backup\data_data_xxx.tar /data/local/tmp/data_data.tar
+adb push scripts/41-restore-appdata.sh /data/local/tmp/
+adb shell "su -c 'sh /data/local/tmp/41-restore-appdata.sh com.tencent.mm'"
 ```
 
-## 5. 已知边界（写在这里防止别人白折腾）
+> PowerShell 脚本要求 **UTF-8 with BOM**（PS 5.1 读无 BOM 的中文会报语法错）。
+> 提交前跑一次 `scripts/99-normalize-encoding.ps1`；`-Check` 只检查不改。
 
-| 想要 | 结论 |
+---
+
+## 5. 脚本一览
+
+| 脚本 | 需要 root | 作用 | 安全失败点 |
+|---|:---:|---|---|
+| `00-preflight.ps1` | – | 身份/驱动/磁盘/锁屏检查，落盘 meta | 只读 |
+| `10-backup-sdcard.ps1` | – | 设备端 tar → pull → sha256 | 只读 |
+| `11-backup-data.ps1` | ✅ | `/data/data` + 元数据 | 只读 |
+| `20-root-preload.sh` | – | preload 型临时 root | 可能 panic 重启 |
+| `22-root-retry.ps1` | – | 自动重试（每轮重启） | 可能 panic 重启 |
+| `30-extract-payload.ps1` | – | 解包 + `pre-device` 校验 | 不匹配则中止 |
+| `31-flash-slot-a.ps1` | – | 只刷活动槽 | 失败给出腾空间命令 |
+| `32-enter-fastbootd.ps1` | – | 稳定进 fastbootd | 只读 |
+| `40-restore-sdcard.ps1` | – | 恢复 /sdcard | 先校验解锁 |
+| `41-restore-appdata.sh` | ✅ | 单包数据恢复（uid+chcon） | 先校验包已安装 |
+| `50-debloat.sh` | ✅ | 去膨胀（`restore` 可逆） | 可 install-existing 恢复 |
+| `51-ads-off.sh` | – | 广告开关 | 可逆 |
+| `60-extract-cn-apps.sh` | ✅ | 挂 erofs 提 CN 应用 | 只读挂载 |
+| `61-install-blocked.sh` | ✅ | 破低 targetSdk 拦截 | 只装不下别的 |
+
+---
+
+## 6. 实机验证记录
+
+> 本仓库所有命令、报错、解法都来自下面这台设备的一次完整迁移。
+
+| 项目 | 值 |
 |---|---|
-| 去掉开机黄色「设备已解锁」警告 | 只能回锁；回锁有砖风险 |
-| 手表/耳机等穿戴设备跨区刷定制版固件 | 无公开通道，不要尝试 |
-| 把状态栏/通知栏改成 iOS 样式 | 需要改 SystemUI，ColorOS 上必然失败 |
-| 不 root 就迁移 app 私有数据 | 只能靠 app 自带的迁移功能（微信/支付宝等有，但不是全部） |
-| 跨区后保留原区域的云服务 | 部分云服务绑定区域，跨区后不可用 |
+| 机型 | OPPO Find X9 Ultra（国行 `PMA110` → 国际 `CPH2841`） |
+| 硬件代号 | `OP627CL1`（全程未变） |
+| 固件路径 | `ColorOS 17.0.0.101 CN` → `16.0.9.403 EEA` → `17.0.1.200 EX01(IN)` |
+| 内核 | `6.12.58-…-ab15213644-4k` / `6.12.69-…-ab16372235-4k` |
+| 数据规模 | `/sdcard` 41.69 GB · `/data/data` 61.39 GB（110 个第三方应用） |
+| 结果 | 跨区成功、系统可 OTA、照片全量恢复、微信库完整回写（156 MB）、去膨胀 19 项、CN 应用提取 7 个 |
 
-## 6. 贡献
+**已验证有效的关键动作**：GBL 解锁 → `payload_dumper` 解包 → fastbootd 单槽刷写 → stock recovery 格式化 data → 逐包 uid/chcon 恢复。
 
-踩到新坑请提 PR：在 `docs/10-troubleshooting.md` 追加一条 **症状 → 根因 → 命令 → 验证**，并在 `data/` 补上对应数据表。格式见该文件头部。
+---
 
-## License
+## 7. 明确做不到的事
 
-MIT
+省得有人再花一晚上：
+
+| 需求 | 结论 | 依据 |
+|---|---|---|
+| 去掉开机黄色「设备已解锁」 | **只能回锁**，且有砖风险 | `verifiedbootstate` 无本地开关 |
+| 穿戴设备刷"联名/定制版"固件 | **无公开通道** | 联名差异是服务端授权资源，非独立固件 |
+| 状态栏/通知栏改 iOS 风格 | **做不到** | 需改 SystemUI（签名/odex 校验） |
+| 不 root 迁移 app 私有数据 | 只能靠各 App 自带迁移 | `/data/data` 权限模型 |
+| 换第三方 launcher 且保留原桌面布局 | **布局必被清空** | 实测：装完桌面为空、图标全丢 |
+| `update_engine_client` 在 OPPO ROM 上应用 OTA | **不可靠** | 实测 binder 名不匹配 |
+
+---
+
+## 8. 安全与边界
+
+- 本仓库面向**你自己拥有的设备**。跨区会改变保修判定，解锁会清空数据。
+- 所有脚本默认只做**可逆操作**；不可逆步骤（刷 bootloader、格式化 data、回锁）在文档里单独标注风险。
+- 不含任何绕过付费/授权的内容；"联名版"一节只解释为什么不可行。
+- **不要**在未备份的情况下执行 `05`/`06` 里的任何 `flash` 命令。
+
+---
+
+## 9. 贡献
+
+最有价值的 PR 是**新坑**：
+
+1. 在 `docs/14-error-catalog.md` 追加：**逐字报错 → 根因 → 命令 → 验证**；
+2. 如果是新机型，在 `docs/11` 补充固件来源与区域标记；
+3. 脚本改动请先跑 `scripts/99-normalize-encoding.ps1 -Check` 和语法自检。
+
+详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+---
+
+## 10. 致谢与许可
+
+- 感谢社区在 GBL payload、临时 root 方案上的长期工作；
+- `payload_dumper` 及其作者；
+- 所有把踩坑过程写下来的人 —— 这个仓库只是把其中一次整理成了结构。
+
+**License: [MIT](LICENSE)** · 使用风险自负，作者不对变砖、数据丢失、保修失效负责。
+
+<div align="center"><sub>如果这份手册帮你省下了一个晚上，欢迎点个 ⭐</sub></div>

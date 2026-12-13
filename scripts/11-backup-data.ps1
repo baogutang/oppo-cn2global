@@ -1,4 +1,4 @@
-# 11-backup-data.ps1 —— 备份 /data/data（需要 root）与元数据
+﻿# 11-backup-data.ps1 —— 备份 /data/data（需要 root）与元数据
 # 用法: pwsh -File scripts/11-backup-data.ps1 [-OutDir D:\backup\data]
 param([string]$OutDir = (Join-Path $env:USERPROFILE 'oppo-backup'))
 . "$PSScriptRoot\lib\common.ps1"

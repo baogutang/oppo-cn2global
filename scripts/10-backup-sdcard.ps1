@@ -1,4 +1,4 @@
-# 10-backup-sdcard.ps1 —— 备份 /sdcard（设备端打包，避免中文名编码问题）
+﻿# 10-backup-sdcard.ps1 —— 备份 /sdcard（设备端打包，避免中文名编码问题）
 # 用法: pwsh -File scripts/10-backup-sdcard.ps1 [-OutDir D:\backup\sdcard] [-PullDir]
 param(
     [string]$OutDir = (Join-Path $env:USERPROFILE 'oppo-backup'),

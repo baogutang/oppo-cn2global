@@ -48,14 +48,22 @@ fastboot flash abl    abl.img
 fastboot flash efisp  mode2-fb.efi
 fastboot reboot-bootloader
 
-# 4.3 在 GBL 里切换解锁开关
+# 4.3 进入 GBL 环境
+#     开机后手机会震动一次 —— 在震动瞬间按住【音量+】，进入 GBL 菜单
+#     （错过就重复 4.2 之后的 reboot-bootloader）
+
+# 4.4 在 GBL 里切换解锁开关
 fastboot oem oem-unlock-toggle
 # 期望输出包含 OEM UNLOCK ALLOWED
 
-# 4.4 正式解锁
+# 4.5 正式解锁
 fastboot flashing unlock
 # 设备上会出现确认界面，用音量键选 "UNLOCK" + 电源键确认
 ```
+
+> **节奏很重要**：`oem-unlock-toggle` 是一次性的 —— 如果先重启再去 toggle，
+> 开关会复位，`flashing unlock` 又会回到 `Unrecognized command`。
+> 顺序必须是 **reboot-bootloader → 音量+ 进 GBL → toggle → unlock**，中间不要断电或重启。
 
 ## 5. 验证
 

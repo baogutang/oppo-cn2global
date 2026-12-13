@@ -20,6 +20,19 @@ pm disable <pkg>                  # root 下禁用（不可恢复的卸载的替
 cmd package install-existing <pkg> # 恢复
 ```
 
+**两种"删不掉"的典型报错**（别和"权限不足"混为一谈）：
+
+```
+java.lang.SecurityException: ... requires android.permission.MANAGE_USERS
+```
+→ `pm hide` 需要系统权限。改用 root 下的 `pm disable`。
+
+```
+DELETE_FAILED_INTERNAL_ERROR
+```
+→ `pm uninstall --user 0` 对受保护组件无效。改用 root 下的 `pm disable`，
+  或（确认无害后）`pm uninstall --user 0` 前先 `am force-stop` 它的所有进程。
+
 ## 2. 安全卸载清单（本项目实测）
 
 ```bash

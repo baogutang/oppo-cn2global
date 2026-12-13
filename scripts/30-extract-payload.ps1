@@ -1,4 +1,4 @@
-# 30-extract-payload.ps1 —— 从 OTA zip 里解出 payload.bin 并校验目标机型
+﻿# 30-extract-payload.ps1 —— 从 OTA zip 里解出 payload.bin 并校验目标机型
 # 用法: pwsh -File scripts/30-extract-payload.ps1 -Zip "D:\fw\xxx.zip" [-OutDir D:\fw\out] [-Partitions my_stock,system]
 param(
     [Parameter(Mandatory=$true)][string]$Zip,
@@ -71,12 +71,13 @@ if (-not $pdExe) {
 
 $imgOut = Join-Path $OutDir 'img'
 New-Item -ItemType Directory -Force $imgOut | Out-Null
-$args = @('--out', $imgOut)
-if ($Partitions) { $args += @('--partitions', $Partitions) }
-$args += (Join-Path $OutDir 'payload.bin')
+# 注意：不要用 $args（PowerShell 自动变量）
+$pdArgs = @('--out', $imgOut)
+if ($Partitions) { $pdArgs += @('--partitions', $Partitions) }
+$pdArgs += (Join-Path $OutDir 'payload.bin')
 
 Write-Log "运行 payload_dumper $(if($Partitions){"(仅 $Partitions)"})"
-& $pdExe.FullName @args 2>&1 | Select-Object -Last 20 | ForEach-Object { Write-Log "  $_" }
+& $pdExe.FullName @pdArgs 2>&1 | Select-Object -Last 20 | ForEach-Object { Write-Log "  $_" }
 
 Write-Log "--- 解出的镜像 ---"
 Get-ChildItem $imgOut -Filter *.img | Sort-Object Length -Descending |

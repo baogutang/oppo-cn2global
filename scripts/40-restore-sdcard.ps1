@@ -1,4 +1,4 @@
-# 40-restore-sdcard.ps1 —— 恢复 /sdcard（必须先解锁屏幕，否则 FBE 未解密）
+﻿# 40-restore-sdcard.ps1 —— 恢复 /sdcard（必须先解锁屏幕，否则 FBE 未解密）
 # 用法: pwsh -File scripts/40-restore-sdcard.ps1 -Backup D:\backup\sdcard_20261213.tar
 param([Parameter(Mandatory=$true)][string]$Backup)
 . "$PSScriptRoot\lib\common.ps1"

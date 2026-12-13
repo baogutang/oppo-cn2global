@@ -1,4 +1,4 @@
-# 22-root-retry.ps1 —— CVE-99491 + KernelSU 自动重试（每次尝试前重启，因为 exp 会 PARKED）
+﻿# 22-root-retry.ps1 —— CVE-99491 + KernelSU 自动重试（每次尝试前重启，因为 exp 会 PARKED）
 # 用法: pwsh -File scripts/22-root-retry.ps1 [-Rounds 5]
 #
 # 前置:
