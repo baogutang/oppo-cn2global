@@ -15,3 +15,7 @@ obj/
 # 本机路径
 .env
 local.*
+
+# 本地 README 预览产物
+preview.html
+
